@@ -14,8 +14,7 @@ final class DefaultController extends CommandController
 {
     public function handle(): void
     {
-        $airQuality = new AirQuality(0, 0);
-        $weatherVariables = $airQuality->getWeatherVariables();
+        $weatherVariables = AirQuality::getWeatherVariables();
         $tableHelper = new TableHelper();
         $this->display('Available Weather Variables');
         $tableHelper->addHeader(['Name', 'Code']);

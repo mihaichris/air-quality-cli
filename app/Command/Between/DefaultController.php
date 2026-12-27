@@ -29,7 +29,7 @@ final class DefaultController extends CommandController
             throw new InvalidArgumentException('End date param not provided.');
         }
 
-        $airQuality = new AirQuality((float)$this->getParam('latitude'), (float)$this->getParam('longitude'));
+        $airQuality = new AirQuality((float)$this->getParam('latitude'), (float)$this->getParam('longitude'), http_handler($this->config));
 
         if ($this->hasParam('variables')) {
             $weatherVariables = explode(',', (string)$this->getParam('variables'));
