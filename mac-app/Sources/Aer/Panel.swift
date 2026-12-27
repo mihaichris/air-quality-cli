@@ -215,7 +215,7 @@ struct PlacePicker: View {
             }
         if store.searchedNothing { Text("Nu am găsit orașul.").foregroundStyle(.secondary) }
         ForEach(store.results) { place in
-            Button { text = ""; store.choose(place) } label: {
+            Button { text = ""; store.choose(place.rounded) } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(place.name)
                     if let region = place.region { Text(region).font(.caption).foregroundStyle(.secondary) }

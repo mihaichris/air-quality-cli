@@ -16,6 +16,11 @@ final class StoreTests: XCTestCase {
 
         let store = Store(defaults: defaults, clock: { now })
         XCTAssertEqual(store.snapshot?.index, 85)
+        // One rounding step while following the location is not a new place.
+        store.choose(Place(name: "Voluntari", latitude: 44.5, longitude: 26.1), following: true)
+        XCTAssertEqual(store.snapshot?.index, 85)
+        XCTAssertEqual(store.place?.name, "Voluntari")
+
         store.choose(Place(name: "Paris", latitude: 48.9, longitude: 2.4))
         XCTAssertNil(store.snapshot)
 

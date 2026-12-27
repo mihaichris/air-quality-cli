@@ -125,14 +125,21 @@ final class Store: NSObject {
     // MARK: Place
 
     func choose(_ new: Place, following: Bool = false) {
+        // A background location check must not hide a forecast error.
+        if !following || isLocating { problem = nil }
         followsLocation = following
         isLocating = false
         results = []
         searchedNothing = false
-        problem = nil
-        let moved = place.map { abs($0.latitude - new.latitude) + abs($0.longitude - new.longitude) > 0.05 } ?? true
+        // A followed location is rounded to 0.1°, so a few metres can change it by one step.
+        let tolerance = following ? 0.15 : 0.05
+        let moved = place.map { abs($0.latitude - new.latitude) + abs($0.longitude - new.longitude) > tolerance } ?? true
+        guard moved || snapshot == nil else {
+            // Keep the coordinates of the forecast, so that small steps cannot add up unnoticed.
+            place = place.map { Place(name: new.name, region: new.region, latitude: $0.latitude, longitude: $0.longitude) }
+            return
+        }
         place = new
-        guard moved || snapshot == nil else { return }
         // The saved forecast and any reply still on its way belong to the previous place.
         requestID += 1
         forecast = nil
@@ -188,7 +195,7 @@ final class Store: NSObject {
 
     /// At most one alert a day, the first time the Mac is awake after 7:00 with a fresh forecast.
     private func alertIfNeeded() {
-        guard alerts, isFresh, let snapshot, let alert = snapshot.alert else { return }
+        guard alerts, isFresh, let place, let snapshot, let alert = snapshot.alert else { return }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = snapshot.timeZone
         let now = clock()
@@ -197,7 +204,7 @@ final class Store: NSObject {
         defaults.set(now, forKey: "lastAlert")
         let content = UNMutableNotificationContent()
         content.title = alert.title
-        content.body = alert.body
+        content.body = "\(place.name): \(alert.body)"
         content.sound = .default
         UNUserNotificationCenter.current().add(.init(identifier: "today", content: content, trigger: nil))
     }

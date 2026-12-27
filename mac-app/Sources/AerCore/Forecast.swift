@@ -61,8 +61,8 @@ public struct Forecast: Codable, Equatable, Sendable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let today = calendar.startOfDay(for: now)
-        let start = calendar.date(byAdding: .day, value: offset, to: today)!
-        let end = calendar.date(byAdding: .day, value: offset + 1, to: today)!
+        let start = calendar.startOfDay(for: calendar.date(byAdding: .day, value: offset, to: today)!)
+        let end = calendar.startOfDay(for: calendar.date(byAdding: .day, value: offset + 1, to: today)!)
         let range = Int(start.timeIntervalSince1970) ..< Int(end.timeIntervalSince1970)
         return (start, times.indices.filter { range.contains(times[$0]) })
     }
