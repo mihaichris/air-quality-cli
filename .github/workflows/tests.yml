@@ -51,7 +51,9 @@ jobs:
     - name: PHPUnit Tests
       run: composer test:coverage:clover
 
+    # Pest finds no code to mutate on Windows.
     - name: Running Mutation Testing
+      if: runner.os != 'Windows'
       run: composer test:mutation
 
     - name: Upload to Codecov
