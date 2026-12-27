@@ -9,3 +9,8 @@ test('will return all weather variables codes', function (string $weatherVariabl
     app()->runCommand(['air-quality', 'variables']);
     $this->expectOutputRegex('/' . $weatherVariableCode . '/');
 })->with('weather_variables_codes');
+
+test('will return a title and a header', function () {
+    app()->runCommand(['air-quality', 'variables']);
+    expect(plainOutput($this->getActualOutputForAssertion()))->toContain('Available Weather Variables')->toContain('Name Code');
+});

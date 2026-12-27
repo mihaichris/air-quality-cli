@@ -24,8 +24,7 @@
         "minicli/command-help": "^1.0"
     },
     "require-dev": {
-        "pestphp/pest": "^2.6.1",
-        "infection/infection": "^0.26.21",
+        "pestphp/pest": "^3.8",
         "laravel/pint": "^1.10",
         "phpstan/phpstan": "^1.10.15",
         "rector/rector": "^0.16",
@@ -41,7 +40,7 @@
         "test:refactor": "rector --dry-run --ansi",
         "test:lint": "pint --test -vvv --ansi",
         "test:types": "phpstan analyse --ansi",
-        "test:mutation": "infection --min-msi=90 --min-covered-msi=90 --threads=max --ansi",
+        "test:mutation": "pest --mutate --everything --covered-only --parallel --min=90",
         "test:coverage:html": "pest --coverage-html ./build --compact",
         "test:coverage:clover": "pest --coverage-clover ./coverage.xml --compact",
         "test:feature": "pest --testsuite=Feature --compact",
@@ -55,8 +54,7 @@
     },
     "config": {
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
-            "infection/extension-installer": true
+            "pestphp/pest-plugin": true
         }
     },
     "bin": [

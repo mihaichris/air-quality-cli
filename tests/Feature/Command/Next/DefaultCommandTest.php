@@ -49,3 +49,18 @@ test('execute with params and filtered by non valid weather variable will throw 
     /** @var TestCase $this */
     app()->runCommand(['air-quality', 'next', 'variables=test', 'latitude=44.38', 'longitude=26.14']);
 })->expectException(InvalidArgumentException::class);
+
+test('execute with non valid weather variables will name them', function () {
+    app()->runCommand(['air-quality', 'next', 'variables=ozone,foo,bar', 'latitude=44.38', 'longitude=26.14']);
+})->throws(InvalidArgumentException::class, 'Input weather variables are not valid: foo,bar');
+
+test('execute will return one row for each hour of the requested days', function (array $params, int $hours) {
+    app(['ozone' => 71.5])->runCommand(['air-quality', 'next', 'variables=ozone,dust', 'latitude=44.38', 'longitude=26.14', ...$params]);
+    $lines = explode("\n", plainOutput($this->getActualOutputForAssertion()));
+    expect($lines)->toHaveCount($hours + 2)
+        ->and($lines[0])->toBe('Date Ozone Dust')
+        ->and($lines[1])->toMatch('/^\d{4}-\d{2}-\d{2} \d{2}:00:00 71\.5 2\.5$/');
+})->with([
+    'one day by default' => [[], 24],
+    'three days' => [['days=3'], 72],
+]);

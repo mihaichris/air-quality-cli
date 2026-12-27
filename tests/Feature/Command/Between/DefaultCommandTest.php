@@ -45,3 +45,16 @@ test('execute with params and filtered by non valid weather variable will throw 
     /** @var TestCase $this */
     app()->runCommand(['air-quality', 'between', 'variables=test', 'latitude=44.38', 'longitude=26.14', 'start_date=2023-05-27', 'end_date=2023-05-28']);
 })->expectException(InvalidArgumentException::class);
+
+test('execute with non valid weather variables will name them', function () {
+    app()->runCommand(['air-quality', 'between', 'variables=ozone,foo,bar', 'latitude=44.38', 'longitude=26.14', 'start_date=2023-05-27', 'end_date=2023-05-28']);
+})->throws(InvalidArgumentException::class, 'Input weather variables are not valid: foo,bar');
+
+test('execute will return one row for each hour of the interval', function () {
+    app(['ozone' => 71.5])->runCommand(['air-quality', 'between', 'variables=ozone,dust', 'latitude=44.38', 'longitude=26.14', 'start_date=2023-05-27', 'end_date=2023-05-28']);
+    $lines = explode("\n", plainOutput($this->getActualOutputForAssertion()));
+    expect($lines)->toHaveCount(26)
+        ->and($lines[0])->toBe('Date Ozone Dust')
+        ->and($lines[1])->toBe('2023-05-27 00:00:00 71.5 2.5')
+        ->and($lines[25])->toBe('2023-05-28 00:00:00 71.5 2.5');
+});

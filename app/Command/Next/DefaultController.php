@@ -26,7 +26,7 @@ final class DefaultController extends CommandController
             $days = (int)$this->getParam('days');
         }
 
-        $airQuality = new AirQuality((float)$this->getParam('latitude'), (float)$this->getParam('longitude'));
+        $airQuality = new AirQuality((float)$this->getParam('latitude'), (float)$this->getParam('longitude'), http_handler($this->config));
 
         if ($this->hasParam('variables')) {
             $weatherVariables = explode(',', (string)$this->getParam('variables'));

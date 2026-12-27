@@ -18,7 +18,8 @@ jobs:
   test:
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: true
+      # A free macOS runner can take long; it must not cancel the other systems.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         php: [8.2]
@@ -50,7 +51,9 @@ jobs:
     - name: PHPUnit Tests
       run: composer test:coverage:clover
 
+    # Pest finds no code to mutate on Windows.
     - name: Running Mutation Testing
+      if: runner.os != 'Windows'
       run: composer test:mutation
 
     - name: Upload to Codecov
