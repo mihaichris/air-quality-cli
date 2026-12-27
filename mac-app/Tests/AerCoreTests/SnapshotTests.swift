@@ -5,11 +5,13 @@ final class SnapshotTests: XCTestCase {
     /// Midnight in Bucharest (UTC+2), 27 December 2026.
     let midnight = 1_798_322_400
 
-    func forecast(aqi: [Double?], extra: [String: [Double?]] = [:]) throws -> Forecast {
-        var hourly: [String: Any] = ["time": aqi.indices.map { midnight + $0 * 3600 },
+    func forecast(aqi: [Double?], extra: [String: [Double?]] = [:], start: Int? = nil, zone: String? = nil) throws -> Forecast {
+        var hourly: [String: Any] = ["time": aqi.indices.map { (start ?? midnight) + $0 * 3600 },
                                      "european_aqi": aqi.map { $0 as Any? ?? NSNull() }]
         for (k, v) in extra { hourly[k] = v.map { $0 as Any? ?? NSNull() } }
-        let data = try JSONSerialization.data(withJSONObject: ["utc_offset_seconds": 7200, "hourly": hourly])
+        var reply: [String: Any] = ["utc_offset_seconds": 7200, "hourly": hourly]
+        reply["timezone"] = zone
+        let data = try JSONSerialization.data(withJSONObject: reply)
         return try JSONDecoder().decode(Forecast.self, from: data)
     }
 
@@ -80,8 +82,29 @@ final class SnapshotTests: XCTestCase {
         XCTAssertEqual(Snapshot(try forecast(aqi: aqi), now: at(8), allergies: [])?.alert?.title, "Aer slab azi")
     }
 
+    func testTomorrowIsNeverShownAsToday() throws {
+        let f = try forecast(aqi: Array(repeating: 30, count: 48),
+                             extra: ["ragweed_pollen": Array(repeating: nil, count: 24) + Array(repeating: 99, count: 24)])
+        let s = try XCTUnwrap(Snapshot(f, now: at(8), allergies: [.ragweed]))
+        XCTAssertNil(s.pollen.first?.today)
+        XCTAssertEqual(s.pollen.first?.days.map(\.level), [.veryHigh])
+        XCTAssertNil(s.alert)
+    }
+
+    func testDaysFollowTheClockChange() throws {
+        // 28 March 2027 has 23 hours in Bucharest; the reply still carries the offset from before the change.
+        let start = 1_806_184_800
+        let f = try forecast(aqi: Array(repeating: 30, count: 72),
+                             extra: ["birch_pollen": Array(repeating: 5, count: 23) + Array(repeating: 100, count: 49)],
+                             start: start, zone: "Europe/Bucharest")
+        let s = try XCTUnwrap(Snapshot(f, now: Date(timeIntervalSince1970: Double(start + 10 * 3600)), allergies: [.birch]))
+        XCTAssertEqual(s.pollen.first?.today?.mean, 5)
+        XCTAssertEqual(s.pollen.first?.days.dropFirst().first?.date, Date(timeIntervalSince1970: Double(start + 23 * 3600)))
+        XCTAssertEqual(s.timeZone.identifier, "Europe/Bucharest")
+    }
+
     func testCacheRoundTrip() throws {
-        let f = try forecast(aqi: [10, nil, 20])
+        let f = try forecast(aqi: [10, nil, 20], zone: "Europe/Bucharest")
         XCTAssertEqual(try JSONDecoder().decode(Forecast.self, from: JSONEncoder().encode(f)), f)
     }
 

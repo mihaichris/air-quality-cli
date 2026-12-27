@@ -10,6 +10,8 @@ final class Store: NSObject {
     private(set) var snapshot: Snapshot?
     private(set) var fetchedAt: Date?
     private(set) var isLoading = false
+    /// The user asked for their location and macOS has not answered yet.
+    private(set) var isLocating = false
     private(set) var problem: String?
     private(set) var results: [Place] = []
     private(set) var searchedNothing = false
@@ -31,6 +33,11 @@ final class Store: NSObject {
     /// The European model updates once a day, so four requests a day are enough.
     private let maxAge: TimeInterval = 6 * 3600
     private let retryAfter: TimeInterval = 10 * 60
+    private let searchFailed = "Căutarea nu a mers. Verifică internetul."
+
+    private var isFresh: Bool {
+        snapshot != nil && fetchedAt.map { clock().timeIntervalSince($0) < maxAge } == true
+    }
 
     init(defaults: UserDefaults = .standard, clock: @escaping () -> Date = Date.init) {
         self.defaults = defaults
@@ -58,19 +65,23 @@ final class Store: NSObject {
             Task { @MainActor in
                 // The network needs a few seconds after wake.
                 try? await Task.sleep(for: .seconds(8))
-                self?.lastTry = nil
-                self?.tick()
+                self?.woke()
             }
         }
+        tick()
+    }
+
+    private func woke() {
+        lastTry = nil
+        // The Mac may have woken up in another city.
+        if followsLocation { location.requestLocation() }
         tick()
     }
 
     func tick() {
         update()
         alertIfNeeded()
-        let now = clock()
-        let isFresh = snapshot != nil && fetchedAt.map { now.timeIntervalSince($0) < maxAge } == true
-        let triedJustNow = lastTry.map { now.timeIntervalSince($0) < retryAfter } == true
+        let triedJustNow = lastTry.map { clock().timeIntervalSince($0) < retryAfter } == true
         if !isFresh, !triedJustNow { refresh() }
     }
 
@@ -115,13 +126,19 @@ final class Store: NSObject {
 
     func choose(_ new: Place, following: Bool = false) {
         followsLocation = following
+        isLocating = false
         results = []
         searchedNothing = false
         problem = nil
         let moved = place.map { abs($0.latitude - new.latitude) + abs($0.longitude - new.longitude) > 0.05 } ?? true
         place = new
         guard moved || snapshot == nil else { return }
+        // The saved forecast and any reply still on its way belong to the previous place.
+        requestID += 1
         forecast = nil
+        fetchedAt = nil
+        defaults.removeObject(forKey: "forecast")
+        defaults.removeObject(forKey: "fetchedAt")
         update()
         lastTry = clock()
         Task { await fetch() }
@@ -129,7 +146,7 @@ final class Store: NSObject {
 
     func useLocation() {
         problem = nil
-        followsLocation = true
+        isLocating = true
         switch location.authorizationStatus {
         case .notDetermined: location.requestWhenInUseAuthorization()
         case .denied, .restricted: locationRefused()
@@ -139,6 +156,7 @@ final class Store: NSObject {
 
     private func locationRefused() {
         followsLocation = false
+        isLocating = false
         problem = "macOS nu îmi dă locația. Caută orașul sau permite accesul din Configurări sistem."
     }
 
@@ -151,9 +169,10 @@ final class Store: NSObject {
             guard !Task.isCancelled else { return }
             results = found
             searchedNothing = found.isEmpty
+            if problem == searchFailed { problem = nil }
         } catch {
             guard !Task.isCancelled else { return }
-            problem = "Căutarea nu a mers. Verifică internetul."
+            problem = searchFailed
         }
     }
 
@@ -167,9 +186,9 @@ final class Store: NSObject {
         alertIfNeeded()
     }
 
-    /// At most one alert a day, the first time the Mac is awake after 7:00.
+    /// At most one alert a day, the first time the Mac is awake after 7:00 with a fresh forecast.
     private func alertIfNeeded() {
-        guard alerts, let snapshot, let alert = snapshot.alert else { return }
+        guard alerts, isFresh, let snapshot, let alert = snapshot.alert else { return }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = snapshot.timeZone
         let now = clock()
@@ -206,7 +225,7 @@ final class Store: NSObject {
 extension Store: CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in
-            guard followsLocation else { return }
+            guard followsLocation || isLocating else { return }
             switch location.authorizationStatus {
             case .notDetermined: break
             case .denied, .restricted: locationRefused()
@@ -218,21 +237,20 @@ extension Store: CLLocationManagerDelegate {
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let here = locations.last else { return }
         Task { @MainActor in
-            guard followsLocation else { return }
+            guard followsLocation || isLocating else { return }
             let mark = try? await CLGeocoder().reverseGeocodeLocation(here, preferredLocale: Locale(identifier: "ro_RO")).first
-            guard followsLocation else { return }
+            guard followsLocation || isLocating else { return }
             choose(Place(name: mark?.locality ?? "Locația mea", region: mark?.country,
-                         latitude: here.coordinate.latitude, longitude: here.coordinate.longitude), following: true)
+                         latitude: here.coordinate.latitude, longitude: here.coordinate.longitude).rounded, following: true)
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
-            // With a known place the forecast is still good; otherwise ask for a city.
-            if place == nil {
-                followsLocation = false
-                problem = "Nu am găsit locația. Caută orașul mai jos."
-            }
+            // A background check can fail quietly, because the last place is still good.
+            guard isLocating else { return }
+            isLocating = false
+            problem = "Nu am găsit locația. Încearcă din nou sau caută orașul."
         }
     }
 }

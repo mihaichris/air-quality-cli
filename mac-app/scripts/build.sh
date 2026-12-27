@@ -19,8 +19,8 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <key>CFBundleDevelopmentRegion</key><string>ro</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
-<key>NSLocationUsageDescription</key><string>Ca să arate aerul și polenul din zona ta. Poziția se rotunjește la circa 11 km înainte de a cere prognoza.</string>
-<key>NSLocationWhenInUseUsageDescription</key><string>Ca să arate aerul și polenul din zona ta. Poziția se rotunjește la circa 11 km înainte de a cere prognoza.</string>
+<key>NSLocationUsageDescription</key><string>Ca să arate aerul și polenul din zona ta. Prognoza se cere pentru o poziție rotunjită la circa 11 km, iar numele orașului vine de la Apple.</string>
+<key>NSLocationWhenInUseUsageDescription</key><string>Ca să arate aerul și polenul din zona ta. Prognoza se cere pentru o poziție rotunjită la circa 11 km, iar numele orașului vine de la Apple.</string>
 </dict></plist>
 P
 codesign --force --sign - "$APP"

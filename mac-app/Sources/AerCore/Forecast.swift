@@ -3,10 +3,11 @@ import Foundation
 /// An Open-Meteo reply: UTC hours and one series per variable.
 public struct Forecast: Codable, Equatable, Sendable {
     public let utcOffset: Int
+    public let zoneName: String?
     public let times: [Int]
     public let series: [String: [Double?]]
 
-    enum CodingKeys: String, CodingKey { case hourly, utcOffset = "utc_offset_seconds" }
+    enum CodingKeys: String, CodingKey { case hourly, utcOffset = "utc_offset_seconds", zoneName = "timezone" }
 
     struct Key: CodingKey {
         var stringValue: String
@@ -19,6 +20,7 @@ public struct Forecast: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let root = try decoder.container(keyedBy: CodingKeys.self)
         utcOffset = try root.decode(Int.self, forKey: .utcOffset)
+        zoneName = try root.decodeIfPresent(String.self, forKey: .zoneName)
         let hourly = try root.nestedContainer(keyedBy: Key.self, forKey: .hourly)
         times = try hourly.decode([Int].self, forKey: Key("time"))
         var all: [String: [Double?]] = [:]
@@ -31,6 +33,7 @@ public struct Forecast: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var root = encoder.container(keyedBy: CodingKeys.self)
         try root.encode(utcOffset, forKey: .utcOffset)
+        try root.encodeIfPresent(zoneName, forKey: .zoneName)
         var hourly = root.nestedContainer(keyedBy: Key.self, forKey: .hourly)
         try hourly.encode(times, forKey: Key("time"))
         for (name, values) in series { try hourly.encode(values, forKey: Key(name)) }
@@ -48,7 +51,21 @@ public struct Forecast: Codable, Equatable, Sendable {
         return s[i]
     }
 
-    func localDay(_ t: Int) -> Int { Int((Double(t + utcOffset) / 86400).rounded(.down)) }
+    /// The offset is only right for the day of the request, so the named zone comes first.
+    var timeZone: TimeZone {
+        zoneName.flatMap(TimeZone.init(identifier:)) ?? TimeZone(secondsFromGMT: utcOffset) ?? .gmt
+    }
+
+    /// The hours of the local day that starts `offset` days after the one containing `now`.
+    func day(_ offset: Int, from now: Date) -> (start: Date, hours: [Int]) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: offset, to: today)!
+        let end = calendar.date(byAdding: .day, value: offset + 1, to: today)!
+        let range = Int(start.timeIntervalSince1970) ..< Int(end.timeIntervalSince1970)
+        return (start, times.indices.filter { range.contains(times[$0]) })
+    }
 }
 
 public struct PollenDay: Equatable, Sendable {
@@ -59,10 +76,11 @@ public struct PollenDay: Equatable, Sendable {
 
 public struct PollenOutlook: Equatable, Identifiable, Sendable {
     public let pollen: Pollen
+    /// Nil when the source has too few hours for today.
+    public let today: PollenDay?
     /// Today and the next days; empty where the source has no pollen data.
     public let days: [PollenDay]
     public var id: String { pollen.id }
-    public var today: PollenDay? { days.first }
 }
 
 public struct Snapshot: Equatable, Sendable {
@@ -100,7 +118,7 @@ public struct Snapshot: Equatable, Sendable {
         guard let i = f.index(at: now), let index = f.value("european_aqi", i) else { return nil }
         self.index = index
         level = AirLevel(index: index)
-        timeZone = TimeZone(secondsFromGMT: f.utcOffset) ?? .gmt
+        timeZone = f.timeZone
 
         readings = Pollutant.allCases.compactMap { p in
             guard let v = f.value(p.rawValue, i), let x = f.value(p.indexName, i) else { return nil }
@@ -120,21 +138,18 @@ public struct Snapshot: Equatable, Sendable {
             trend = .steady
         }
 
-        let today = f.localDay(f.times[i])
-        restOfDayPeak = f.times.indices.filter { $0 >= i && f.localDay(f.times[$0]) == today }
-            .compactMap { f.value("european_aqi", $0) }.max() ?? index
+        let days = (0 ..< 4).map { f.day($0, from: now) }
+        restOfDayPeak = days[0].hours.filter { $0 >= i }.compactMap { f.value("european_aqi", $0) }.max() ?? index
 
         pollen = Pollen.allCases.filter(allergies.contains).map { p in
-            let days = (today ..< today + 4).compactMap { day -> PollenDay? in
-                let hours = f.times.indices.filter { f.localDay(f.times[$0]) == day }
-                let values = hours.compactMap { f.value(p.apiName, $0) }
+            let outlook = days.compactMap { day -> PollenDay? in
+                let values = day.hours.compactMap { f.value(p.apiName, $0) }
                 // The mean of a partial day would be misleading.
                 guard values.count >= 18 else { return nil }
                 let mean = values.reduce(0, +) / Double(values.count)
-                return PollenDay(date: Date(timeIntervalSince1970: Double(f.times[hours[0]])),
-                                 mean: mean, level: p.level(dailyMean: mean))
+                return PollenDay(date: day.start, mean: mean, level: p.level(dailyMean: mean))
             }
-            return PollenOutlook(pollen: p, days: days)
+            return PollenOutlook(pollen: p, today: outlook.first { $0.date == days[0].start }, days: outlook)
         }
     }
 

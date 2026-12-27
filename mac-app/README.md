@@ -8,7 +8,8 @@ those pollens is high today, its name replaces the number. The interface is in R
 - **One number, then what matters:** the pollutant that sets the index now and how the index changes in the next 12 hours.
 - **Your pollen only:** ragweed, mugwort, grass, birch and alder, today and the next days.
 - **One alert a day at most**, off by default.
-- **No account and no tracking.** Coordinates are rounded to about 11 km before they are sent to Open-Meteo.
+- **No account and no tracking.** Coordinates are rounded to about 11 km before they are saved or sent to Open-Meteo. If you
+  use your location, Apple's geocoder receives your position to find the city name.
 
 Requires macOS 14 or later.
 
@@ -31,5 +32,5 @@ Forecasts come from [CAMS](https://atmosphere.copernicus.eu/) through [Open-Mete
 under CC BY 4.0. The free API is for non-commercial use. Pollen data covers Europe only.
 
 Pollen levels use the [MeteoSwiss classes](https://www.meteoswiss.admin.ch/dam/jcr:43b4f361-8bc1-4af7-a232-c126de0f2f80/Belastungsklassen-der-allergenen-Pollenarten_E.pdf)
-for the daily mean. The values come from a model with a resolution of about 11 km, not from a sensor on your street, and
-they are not medical advice.
+for the daily mean. The values come from a model with a resolution of about 11 km in Europe and 45 km elsewhere, not from
+a sensor on your street, and they are not medical advice.

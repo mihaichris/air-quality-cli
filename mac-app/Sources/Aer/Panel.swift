@@ -74,7 +74,7 @@ struct Today: View {
             }
         }
         VStack(alignment: .leading, spacing: 2) {
-            Text("Estimare a unui model la circa 11 km, nu un senzor de pe strada ta. Nu este sfat medical.")
+            Text("Estimare a unui model, nu un senzor de pe strada ta. Nu este sfat medical.")
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 4) {
                 Link("Date: CAMS, prin Open-Meteo", destination: URL(string: "https://open-meteo.com/")!)
@@ -149,27 +149,29 @@ struct PollenRow: View {
                         Text("\(Int(today.mean.rounded())) grăunțe/m³").foregroundStyle(.secondary)
                     }
                 }
-                if outlook.days.contains(where: { $0.level > .none }) {
-                    HStack(spacing: 12) {
-                        ForEach(outlook.days, id: \.date) { day in
-                            HStack(spacing: 4) {
-                                Circle().fill(Color(nsColor: day.level.color)).frame(width: 8, height: 8)
-                                Text(day == today ? "azi" : weekday(day.date))
-                            }
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("\(day == today ? "azi" : weekday(day.date)): \(day.level.name)")
-                        }
-                    }
-                    .font(.caption)
-                }
             } else {
-                Text("\(outlook.pollen.name): fără date pentru locul acesta").foregroundStyle(.secondary)
+                Text("\(outlook.pollen.name): fără date pentru \(outlook.days.isEmpty ? "locul acesta" : "azi")")
+                    .foregroundStyle(.secondary)
+            }
+            if outlook.days.contains(where: { $0.level > .none }) {
+                HStack(spacing: 12) {
+                    ForEach(outlook.days, id: \.date) { day in
+                        HStack(spacing: 4) {
+                            Circle().fill(Color(nsColor: day.level.color)).frame(width: 8, height: 8)
+                            Text(label(day))
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(label(day)): \(day.level.name)")
+                    }
+                }
+                .font(.caption)
             }
         }
     }
 
-    private func weekday(_ d: Date) -> String {
-        d.formatted(Date.FormatStyle(locale: ro, timeZone: timeZone).weekday(.abbreviated))
+    private func label(_ day: PollenDay) -> String {
+        if day == outlook.today { return "azi" }
+        return day.date.formatted(Date.FormatStyle(locale: ro, timeZone: timeZone).weekday(.abbreviated))
     }
 }
 
@@ -200,9 +202,10 @@ struct PlacePicker: View {
 
     var body: some View {
         Button { store.useLocation() } label: {
-            Label(store.followsLocation ? "Folosesc locația ta" : "Folosește locația mea", systemImage: "location")
+            Label(store.isLocating ? "Caut locația…" : store.followsLocation ? "Folosesc locația ta" : "Folosește locația mea",
+                  systemImage: "location")
         }
-        .disabled(store.followsLocation && store.place != nil)
+        .disabled(store.followsLocation)
         TextField("sau caută orașul", text: $text)
             .textFieldStyle(.roundedBorder)
             .task(id: text) {

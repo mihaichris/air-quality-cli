@@ -13,10 +13,15 @@ public struct Place: Codable, Equatable, Identifiable, Sendable {
         self.latitude = latitude
         self.longitude = longitude
     }
+
+    /// 0.1° is about 11 km, the resolution of the European model.
+    public var rounded: Place {
+        Place(name: name, region: region, latitude: (latitude * 10).rounded() / 10, longitude: (longitude * 10).rounded() / 10)
+    }
 }
 
 public enum OpenMeteo {
-    /// Coordinates are rounded to 0.1° (about 11 km, the model's resolution),
+    /// Coordinates are rounded to 0.1° (about 11 km, the European model's resolution),
     /// so Open-Meteo never receives the exact position.
     public static func forecastURL(for place: Place) -> URL {
         let names = ["european_aqi"] + Pollutant.allCases.flatMap { [$0.rawValue, $0.indexName] }
