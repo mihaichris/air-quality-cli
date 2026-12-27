@@ -1,0 +1,48 @@
+name: Mac app
+
+on:
+  pull_request:
+    branches:
+      - "main"
+    paths:
+      - "mac-app/**"
+      - ".github/workflows/mac-app.yml"
+  push:
+    branches:
+      - "main"
+    paths:
+      - "mac-app/**"
+      - ".github/workflows/mac-app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mac-app
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Tests
+      run: swift test
+
+    - name: Build the app
+      run: scripts/build.sh
+
+    - name: Zip the app
+      run: ditto -c -k --keepParent build/Aer.app Aer.zip
+
+    - name: Upload the app
+      uses: actions/upload-artifact@v7
+      with:
+        name: Aer
+        path: mac-app/Aer.zip

@@ -37,6 +37,10 @@ air-quality.bat next days=2 latitude=44.38 longitude=26.14
 air-quality.bat next days=2 variables=grass_pollen latitude=44.38 longitude=26.14
 ```
 
+# 🖥️ Mac app
+
+[Aer](./mac-app) shows the same data in the macOS menu bar, with the pollen you are allergic to. It is a separate Swift app and is not part of the Composer package.
+
 # 👨‍💻 Author
 Mihai-Cristian Făgădău
  * Github: [@mihaichris](https://github.com/mihaichris)
