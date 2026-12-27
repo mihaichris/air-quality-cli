@@ -40,11 +40,11 @@ final class DefaultController extends CommandController
             foreach ($values as $weatherVariable => $value) {
                 $unit = $airQualityResponse->units[$weatherVariable];
                 if ($weatherVariable === 'European Air Quality Index (AQI)') {
-                    $color = $this->getColourBasedOnWeatherValue($value);
+                    $style = $this->getAirQualityStyle($value);
                     $this->newline();
-                    $this->out($weatherVariable . ': ' . ($value ?? 'NA') . ' ' . $unit, $color);
+                    $this->out($weatherVariable . ': ' . ($value ?? 'NA') . ' ' . $unit, $style);
                 } else {
-                    $this->out($weatherVariable . ': ' . ($value ?? 'NA') . ' ' . $unit, 'green');
+                    $this->out($weatherVariable . ': ' . ($value ?? 'NA') . ' ' . $unit);
                 }
 
                 $this->newline();
@@ -52,19 +52,19 @@ final class DefaultController extends CommandController
         }
     }
 
-    public function getColourBasedOnWeatherValue(?float $value): string
+    /**
+     * The levels of the European Air Quality Index, as given by Open-Meteo.
+     */
+    private function getAirQualityStyle(?float $index): string
     {
-        $color = 'blue';
-        if ($value >= 10) {
-            $color = 'green';
-        } elseif ($value >= 20) {
-            $color = 'yellow';
-        } elseif ($value >= 25) {
-            $color = 'red';
-        } elseif ($value >= 75) {
-            $color = 'purple';
-        }
-
-        return $color;
+        return match (true) {
+            $index === null => 'info',
+            $index < 20 => 'aqi_good',
+            $index < 40 => 'aqi_fair',
+            $index < 60 => 'aqi_moderate',
+            $index < 80 => 'aqi_poor',
+            $index <= 100 => 'aqi_very_poor',
+            default => 'aqi_extremely_poor',
+        };
     }
 }
