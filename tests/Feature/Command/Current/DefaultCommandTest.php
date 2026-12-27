@@ -1,7 +1,5 @@
 <?php
 
-use App\Command\Current\DefaultController;
-
 test('execute without latitude params will throw exception', function () {
     app()->runCommand(['air-quality', 'current', 'longitude=26.14']);
 })->expectExceptionMessage('Latitude param not provided.');
@@ -48,6 +46,20 @@ test('execute will set the air quality index apart', function (?float $index, st
     'without a value' => [null, 'NA'],
 ]);
 
-test('the colour of a low air quality index', function (?float $index, string $colour) {
-    expect((new DefaultController())->getColourBasedOnWeatherValue($index))->toBe($colour);
-})->with([[null, 'blue'], [9.5, 'blue'], [10.0, 'green']]);
+test('execute will colour the air quality index by its European level', function (?float $index, string $colour) {
+    app(['european_aqi' => $index])->runCommand(['air-quality', 'current', 'variables=european_aqi', 'latitude=44.38', 'longitude=26.14']);
+    expect($this->getActualOutputForAssertion())->toContain("\e[{$colour}mEuropean Air Quality Index (AQI): ");
+})->with([
+    'unknown' => [null, '1;37'],
+    'good' => [0.0, '0;36'],
+    'still good' => [19.0, '0;36'],
+    'fair' => [20.0, '0;32'],
+    'still fair' => [39.0, '0;32'],
+    'moderate' => [40.0, '0;33'],
+    'still moderate' => [59.0, '0;33'],
+    'poor' => [60.0, '0;31'],
+    'still poor' => [79.0, '0;31'],
+    'very poor' => [80.0, '1;31'],
+    'still very poor' => [100.0, '1;31'],
+    'extremely poor' => [101.0, '0;35'],
+]);
